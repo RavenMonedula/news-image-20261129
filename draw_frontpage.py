@@ -1,0 +1,626 @@
+#!/usr/bin/env python3
+"""Draw 'The World in One Day - 29 November 2026' (1024x1024 PNG).
+
+Format: coloured status marks (OFFICIAL navy, CONFIRMED green, REPORTED
+amber, CLAIM red) + gold stat tags + red story-number badges 1-13 matching
+the map pins + real lon/lat world map + UTC strip + date check.
+"""
+from PIL import Image, ImageDraw, ImageFont
+
+W, H = 1024, 1024
+PAPER = (250, 246, 238)
+INK = (28, 28, 28)
+MUTED = (110, 105, 95)
+CARD = (255, 255, 255)
+RED = (178, 34, 34)
+NAVY = (31, 78, 121)
+GREEN = (46, 125, 50)
+AMBER = (176, 124, 0)
+GOLD = (184, 138, 0)
+GOLD_BG = (246, 230, 180)
+LINE = (200, 192, 178)
+
+FDIR = "/usr/share/fonts/truetype/dejavu/"
+
+
+def font(name, size):
+    return ImageFont.truetype(FDIR + name, size)
+
+
+F_TITLE = font("DejaVuSerif-Bold.ttf", 54)
+F_DATE = font("DejaVuSerif-Bold.ttf", 26)
+F_LEDE = font("DejaVuSerif.ttf", 17)
+F_STAT = font("DejaVuSans-Bold.ttf", 15)
+F_CHIP = font("DejaVuSans-Bold.ttf", 13)
+F_UTC = font("DejaVuSans.ttf", 13)
+F_HERO_H = font("DejaVuSerif-Bold.ttf", 21)
+F_HERO_B = font("DejaVuSans.ttf", 14)
+F_MED_H = font("DejaVuSerif-Bold.ttf", 15)
+F_MED_B = font("DejaVuSans.ttf", 11)
+F_SRC = font("DejaVuSans.ttf", 10)
+F_TAG = font("DejaVuSans-Bold.ttf", 11)
+F_MARK = font("DejaVuSans-Bold.ttf", 10)
+F_ALSO = font("DejaVuSans.ttf", 12)
+F_KEY = font("DejaVuSans.ttf", 11)
+F_NUM = font("DejaVuSans-Bold.ttf", 11)
+F_SMALL = font("DejaVuSans-Bold.ttf", 10)
+F_FOOT = font("DejaVuSans.ttf", 11)
+
+MARKS = {"OFFICIAL": NAVY, "CONFIRMED": GREEN, "REPORTED": AMBER, "CLAIM": RED}
+
+TRUNC = []
+
+
+def wrap(d, text, f, width):
+    """Greedy wrap; returns list of lines that fit width."""
+    words = text.split()
+    lines, cur = [], ""
+    for w in words:
+        t = (cur + " " + w).strip()
+        if d.textlength(t, font=f) <= width:
+            cur = t
+        else:
+            if cur:
+                lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def fit_text(d, text, f, width, max_lines):
+    """Wrap to max_lines; record truncation if text does not fit."""
+    lines = wrap(d, text, f, width)
+    if len(lines) > max_lines:
+        TRUNC.append((text, len(lines), max_lines))
+        lines = lines[:max_lines]
+    return lines
+
+
+def draw_mark(d, x, y, mark):
+    c = MARKS[mark]
+    w = d.textlength(mark, font=F_MARK) + 10
+    d.rounded_rectangle([x, y, x + w, y + 15], radius=3, fill=c)
+    d.text((x + 5, y + 2), mark, font=F_MARK, fill=(255, 255, 255))
+    return w
+
+
+def draw_badge(d, cx, cy, num):
+    d.ellipse([cx - 9, cy - 9, cx + 9, cy + 9], fill=RED,
+              outline=(255, 255, 255), width=1)
+    t = str(num)
+    tw = d.textlength(t, font=F_NUM)
+    d.text((cx - tw / 2, cy - 7), t, font=F_NUM, fill=(255, 255, 255))
+
+
+def draw_tag(d, x, y, tag):
+    w = d.textlength(tag, font=F_TAG) + 10
+    d.rounded_rectangle([x, y, x + w, y + 16], radius=3, fill=GOLD_BG,
+                        outline=GOLD, width=1)
+    d.text((x + 5, y + 2), tag, font=F_TAG, fill=(120, 85, 0))
+    return w
+
+
+# ---- stories: (num, mark, headline, body, source, gold tag, scene, lon, lat)
+HEROES = [
+    (1, "CONFIRMED", "Spain votes today",
+     "Snap election: 38.7m voters pick a new Congress. PP leads; a PP-Vox deal is likely.",
+     "REUTERS", "38.7M VOTE", "ballot", -3.7, 40.4),
+    (2, "CONFIRMED", "Taiwan: referendum passes",
+     "Nuclear referendum passes 62%; KMT takes 11 of 22 posts to the DPP's 10.",
+     "ANI", "62% YES", "referendum", 121.6, 25.0),
+    (3, "REPORTED", "Two more tankers hit in Hormuz",
+     "Two more tankers hit mines near Khasab, IRGC Navy says; the strait stays closed.",
+     "IRGC / ANI", "2 MORE HIT", "tankers", 56.2, 26.2),
+]
+
+MEDIUMS = [
+    (4, "CONFIRMED", "OPEC+ meets on 2027 quotas",
+     "21 members meet online today; Q1 targets expected to hold. Brent $95.44.",
+     "REUTERS", "BRENT $95.44", "opec", 16.4, 48.2),
+    (5, "REPORTED", "Israel unity talks open",
+     "Eisenkot invites Netanyahu to negotiate now; rotation deal on the table.",
+     "REUTERS", "UNITY TALKS", "unity", 38.5, 33.5),
+    (6, "REPORTED", "US downs Iran-linked drones",
+     "US intercepts drones believed to have Iran ties at a UK air station.",
+     "FT", "DRONES DOWNED", "drones", 3.5, 53.5),
+    (7, "CLAIM", "Hamas: al-Hayya survived",
+     "Hamas says Israel tried to kill Izz al-Din al-Hayya in Gaza City; he lived.",
+     "HAMAS", "SURVIVED", "gaza", 33.0, 30.0),
+    (8, "REPORTED", "Myanmar strikes kill 60",
+     "Three days of airstrikes, 21 dead at a wedding in Moe Bye, five of them children.",
+     "WITNESSES", "60 DEAD", "myanmar", 97.0, 19.7),
+    (9, "REPORTED", "Russia strikes kill 10 in Ukraine",
+     "Seven dead in Nizhyn; a Kremenchuk strike injures four, three of them children.",
+     "UKRAINE", "10 KILLED", "ukraine", 31.9, 51.0),
+    (10, "OFFICIAL", "US growth revised to 4.3%",
+     "Third-quarter growth revised up; Trump objects to the figures.",
+     "BEA", "4.3%", "growth", -77.0, 38.9),
+    (11, "REPORTED", "UK pensions hit by cyber attack",
+     "Deliberate attack caused an outage; payments continued, department says.",
+     "UK GOVT", "CYBER ATTACK", "cyber", -1.5, 50.3),
+    (12, "REPORTED", "Aden hijack ends, crew safe",
+     "Armed men leave a hijacked ship in the Gulf of Aden; all crew safe.",
+     "MARITIME", "CREW SAFE", "aden", 45.0, 12.5),
+    (13, "CONFIRMED", "Fernandes stays at United",
+     "Bruno Fernandes extends his Manchester United deal to summer 2028.",
+     "MAN UTD", "TO 2028", "football", -4.0, 54.5),
+]
+
+ALSO = [
+    "Karachi collapse toll 11", "Deir ez-Zor: 2 Syrian security killed",
+    "Albania protests demand PM resign", "Lebanon fears Israeli sea zone",
+    "Iran claims drone downed over Hormuz", "WWE's Bronson Reed dies, 38",
+    "WHO: measles gaps in SE Asia", "UN: hunger worsens in 16 hotspots",
+    "Canada backs Syria rebuild", "USAID site stresses 'weaponization'",
+    "Akasa Air extends Jeddah halt", "Princess Kate mountain film",
+    "Davis Cup final today: Spain in", "Arsenal host Man City, 16:30",
+    "Spain: 163,000 ballots suspended", "Iran FM: Navy guards the Gulf",
+    "US denies Cloud One breach fears", "Greek president in Istanbul",
+    "Zelensky meets Europe court chief", "Tokyo talks push MDB lending",
+    "Spain: 1m+ postal votes to count", "Netanyahu: 4 more months first",
+]
+
+REGIONS = [("EUROPE", 13), ("MID EAST", 10), ("N AMERICA", 5),
+           ("EAST ASIA", 2), ("SE ASIA", 2), ("S+C ASIA", 2), ("WORLD", 1)]
+
+STATS = ["38.7M VOTERS", "62% YES", "2 TANKERS HIT", "176 SEATS",
+         "60 DEAD", "$95.44 BRENT"]
+
+UTC_STRIP = ("00:30 Taipei results  ·  08:00 Spain polls open  ·  "
+             "15:30 Arsenal-City  ·  19:00 Spain polls close  ·  "
+             "20:00 First results")
+
+DATE_CHECK = ("NOT 28 NOV: Kunar blast  ·  Black Friday $13.1bn  ·  "
+              "Macy's parade  ·  Falklands ruling  ·  Trump-Putin post (26 Nov)")
+
+
+# ---- flat-illustration scenes (drawn at the card's scene box) ----
+def draw_scene(d, b, kind):
+    x0, y0, x1, y1 = b
+    w, h = x1 - x0, y1 - y0
+    sky = {"ballot": (186, 214, 235), "tankers": (210, 196, 160),
+           "referendum": (186, 214, 235), "opec": (196, 196, 170),
+           "unity": (200, 214, 226), "drones": (180, 190, 210),
+           "gaza": (214, 196, 170), "myanmar": (214, 190, 160),
+           "ukraine": (190, 200, 220), "growth": (190, 216, 190),
+           "cyber": (170, 180, 200), "aden": (180, 206, 226),
+           "football": (150, 200, 150)}[kind]
+    d.rectangle(b, fill=sky)
+    if kind == "ballot":
+        d.rectangle([x0, y0 + h * 0.62, x1, y1], fill=(120, 160, 110))
+        d.rectangle([x0 + w * 0.14, y0 + h * 0.18, x0 + w * 0.44, y0 + h * 0.78],
+                    fill=(250, 246, 238), outline=INK, width=2)
+        d.rectangle([x0 + w * 0.56, y0 + h * 0.10, x0 + w * 0.86, y0 + h * 0.70],
+                    fill=(178, 34, 34))
+        d.rectangle([x0 + w * 0.56, y0 + h * 0.10, x0 + w * 0.86, y0 + h * 0.30],
+                    fill=(255, 200, 0))
+        d.line([x0 + w * 0.20, y0 + h * 0.30, x0 + w * 0.25, y0 + h * 0.38,
+                x0 + w * 0.38, y0 + h * 0.22], fill=GREEN, width=4)
+        for i in range(3):
+            d.line([x0 + w * 0.20, y0 + h * (0.46 + i * 0.09),
+                    x0 + w * 0.38, y0 + h * (0.46 + i * 0.09)],
+                   fill=MUTED, width=2)
+        d.ellipse([x0 + w * 0.62, y0 + h * 0.40, x0 + w * 0.80, y0 + h * 0.62],
+                  fill=(255, 255, 255), outline=INK, width=2)
+        d.text((x0 + w * 0.68, y0 + h * 0.44), "✓", font=F_HERO_H, fill=GREEN)
+    elif kind == "tankers":
+        d.rectangle([x0, y0 + h * 0.55, x1, y1], fill=(60, 110, 140))
+        d.polygon([(x0 + w * 0.08, y0 + h * 0.55), (x0 + w * 0.30, y0 + h * 0.55),
+                   (x0 + w * 0.26, y0 + h * 0.42), (x0 + w * 0.12, y0 + h * 0.42)],
+                  fill=(90, 60, 50))
+        d.rectangle([x0 + w * 0.34, y0 + h * 0.48, x0 + w * 0.72, y0 + h * 0.62],
+                    fill=(140, 40, 40))
+        d.rectangle([x0 + w * 0.40, y0 + h * 0.36, x0 + w * 0.48, y0 + h * 0.48],
+                    fill=(250, 246, 238), outline=INK, width=1)
+        d.ellipse([x0 + w * 0.74, y0 + h * 0.18, x0 + w * 0.86, y0 + h * 0.34],
+                  fill=(255, 140, 0))
+        d.ellipse([x0 + w * 0.70, y0 + h * 0.26, x0 + w * 0.78, y0 + h * 0.38],
+                  fill=(255, 200, 0))
+        for i in range(3):
+            d.ellipse([x0 + w * (0.76 + i * 0.05), y0 + h * 0.10,
+                       x0 + w * (0.82 + i * 0.05), y0 + h * 0.20],
+                      fill=(120, 120, 120))
+        d.line([x0 + w * 0.10, y0 + h * 0.72, x0 + w * 0.90, y0 + h * 0.72],
+               fill=(255, 255, 255), width=2)
+        d.line([x0 + w * 0.20, y0 + h * 0.84, x0 + w * 0.80, y0 + h * 0.84],
+               fill=(255, 255, 255), width=2)
+    elif kind == "referendum":
+        d.rectangle([x0, y0 + h * 0.62, x1, y1], fill=(120, 160, 110))
+        d.ellipse([x0 + w * 0.34, y0 + h * 0.06, x0 + w * 0.66, y0 + h * 0.52],
+                  fill=(255, 220, 0), outline=(200, 150, 0), width=3)
+        d.line([x0 + w * 0.42, y0 + h * 0.30, x0 + w * 0.47, y0 + h * 0.38,
+                x0 + w * 0.60, y0 + h * 0.18], fill=GREEN, width=5)
+        d.rectangle([x0 + w * 0.08, y0 + h * 0.66, x0 + w * 0.38, y0 + h * 0.92],
+                    fill=(250, 246, 238), outline=INK, width=2)
+        d.rectangle([x0 + w * 0.62, y0 + h * 0.66, x0 + w * 0.92, y0 + h * 0.92],
+                    fill=(250, 246, 238), outline=INK, width=2)
+        d.text((x0 + w * 0.17, y0 + h * 0.70), "YES", font=F_TAG, fill=GREEN)
+        d.text((x0 + w * 0.72, y0 + h * 0.70), "NO", font=F_TAG, fill=RED)
+    elif kind == "opec":
+        d.rectangle([x0, y0 + h * 0.60, x1, y1], fill=(140, 120, 90))
+        d.polygon([(x0 + w * 0.10, y0 + h * 0.60), (x0 + w * 0.16, y0 + h * 0.20),
+                   (x0 + w * 0.22, y0 + h * 0.60)], fill=(60, 60, 60))
+        d.polygon([(x0 + w * 0.30, y0 + h * 0.60), (x0 + w * 0.36, y0 + h * 0.28),
+                   (x0 + w * 0.42, y0 + h * 0.60)], fill=(60, 60, 60))
+        d.ellipse([x0 + w * 0.58, y0 + h * 0.30, x0 + w * 0.88, y0 + h * 0.72],
+                  fill=(40, 40, 40))
+        d.rectangle([x0 + w * 0.58, y0 + h * 0.44, x0 + w * 0.88, y0 + h * 0.56],
+                    fill=(255, 200, 0))
+        d.text((x0 + w * 0.63, y0 + h * 0.46), "$95", font=F_TAG, fill=INK)
+        d.line([x0 + w * 0.05, y0 + h * 0.80, x0 + w * 0.95, y0 + h * 0.80],
+               fill=(255, 255, 255), width=2)
+    elif kind == "unity":
+        d.rectangle([x0, y0 + h * 0.65, x1, y1], fill=(140, 150, 140))
+        d.rectangle([x0 + w * 0.10, y0 + h * 0.30, x0 + w * 0.90, y0 + h * 0.65],
+                    fill=(180, 140, 100))
+        for i in range(4):
+            d.rectangle([x0 + w * (0.14 + i * 0.20), y0 + h * 0.38,
+                         x0 + w * (0.28 + i * 0.20), y0 + h * 0.65],
+                        fill=(250, 246, 238), outline=INK, width=1)
+        d.polygon([(x0 + w * 0.38, y0 + h * 0.08), (x0 + w * 0.50, y0 + h * 0.22),
+                   (x0 + w * 0.62, y0 + h * 0.08)], fill=NAVY)
+        d.ellipse([x0 + w * 0.42, y0 + h * 0.70, x0 + w * 0.50, y0 + h * 0.82],
+                  fill=(255, 210, 180))
+        d.ellipse([x0 + w * 0.54, y0 + h * 0.70, x0 + w * 0.62, y0 + h * 0.82],
+                  fill=(230, 190, 150))
+        d.rectangle([x0 + w * 0.40, y0 + h * 0.82, x0 + w * 0.52, y0 + h * 0.95],
+                    fill=NAVY)
+        d.rectangle([x0 + w * 0.52, y0 + h * 0.82, x0 + w * 0.64, y0 + h * 0.95],
+                    fill=(120, 120, 120))
+    elif kind == "drones":
+        d.rectangle([x0, y0 + h * 0.70, x1, y1], fill=(110, 130, 110))
+        d.ellipse([x0 + w * 0.60, y0 + h * 0.10, x0 + w * 0.86, y0 + h * 0.42],
+                  fill=(255, 255, 255), outline=MUTED, width=1)
+        d.ellipse([x0 + w * 0.64, y0 + h * 0.16, x0 + w * 0.82, y0 + h * 0.36],
+                  fill=(200, 210, 220))
+        d.polygon([(x0 + w * 0.30, y0 + h * 0.30), (x0 + w * 0.46, y0 + h * 0.26),
+                   (x0 + w * 0.46, y0 + h * 0.40), (x0 + w * 0.30, y0 + h * 0.38)],
+                  fill=(60, 60, 60))
+        d.line([x0 + w * 0.46, y0 + h * 0.33, x0 + w * 0.58, y0 + h * 0.30],
+               fill=INK, width=3)
+        d.line([x0 + w * 0.22, y0 + h * 0.24, x0 + w * 0.54, y0 + h * 0.24],
+               fill=(100, 100, 100), width=2)
+        d.line([x0 + w * 0.22, y0 + h * 0.42, x0 + w * 0.54, y0 + h * 0.42],
+               fill=(100, 100, 100), width=2)
+        d.ellipse([x0 + w * 0.14, y0 + h * 0.55, x0 + w * 0.22, y0 + h * 0.65],
+                  fill=(255, 140, 0))
+        d.polygon([(x0 + w * 0.68, y0 + h * 0.55), (x0 + w * 0.76, y0 + h * 0.48),
+                   (x0 + w * 0.84, y0 + h * 0.55), (x0 + w * 0.76, y0 + h * 0.62)],
+                  fill=RED)
+    elif kind == "gaza":
+        d.rectangle([x0, y0 + h * 0.60, x1, y1], fill=(150, 130, 100))
+        for i in range(3):
+            d.rectangle([x0 + w * (0.08 + i * 0.30), y0 + h * 0.28,
+                         x0 + w * (0.30 + i * 0.30), y0 + h * 0.62],
+                        fill=(200, 180, 150), outline=INK, width=1)
+            d.rectangle([x0 + w * (0.14 + i * 0.30), y0 + h * 0.38,
+                         x0 + w * (0.20 + i * 0.30), y0 + h * 0.48],
+                        fill=(90, 90, 90))
+        d.ellipse([x0 + w * 0.42, y0 + h * 0.06, x0 + w * 0.58, y0 + h * 0.24],
+                  fill=(255, 220, 0))
+        d.line([x0 + w * 0.10, y0 + h * 0.70, x0 + w * 0.90, y0 + h * 0.70],
+               fill=(255, 255, 255), width=2)
+        d.polygon([(x0 + w * 0.70, y0 + h * 0.30), (x0 + w * 0.78, y0 + h * 0.22),
+                   (x0 + w * 0.86, y0 + h * 0.30)], fill=RED)
+    elif kind == "myanmar":
+        d.rectangle([x0, y0 + h * 0.62, x1, y1], fill=(110, 150, 100))
+        d.polygon([(x0 + w * 0.10, y0 + h * 0.62), (x0 + w * 0.22, y0 + h * 0.30),
+                   (x0 + w * 0.34, y0 + h * 0.62)], fill=(180, 140, 90))
+        d.polygon([(x0 + w * 0.40, y0 + h * 0.62), (x0 + w * 0.52, y0 + h * 0.38),
+                   (x0 + w * 0.64, y0 + h * 0.62)], fill=(160, 120, 80))
+        d.rectangle([x0 + w * 0.68, y0 + h * 0.40, x0 + w * 0.90, y0 + h * 0.62],
+                    fill=(200, 170, 130), outline=INK, width=1)
+        d.polygon([(x0 + w * 0.68, y0 + h * 0.40), (x0 + w * 0.79, y0 + h * 0.28),
+                   (x0 + w * 0.90, y0 + h * 0.40)], fill=(150, 50, 50))
+        d.ellipse([x0 + w * 0.72, y0 + h * 0.10, x0 + w * 0.84, y0 + h * 0.26],
+                  fill=(255, 140, 0))
+        d.line([x0 + w * 0.05, y0 + h * 0.75, x0 + w * 0.95, y0 + h * 0.75],
+               fill=(255, 255, 255), width=2)
+    elif kind == "ukraine":
+        d.rectangle([x0, y0 + h * 0.60, x1, y1], fill=(130, 140, 120))
+        d.rectangle([x0 + w * 0.08, y0 + h * 0.30, x0 + w * 0.30, y0 + h * 0.62],
+                    fill=(200, 180, 140), outline=INK, width=1)
+        d.rectangle([x0 + w * 0.36, y0 + h * 0.22, x0 + w * 0.58, y0 + h * 0.62],
+                    fill=(180, 160, 120), outline=INK, width=1)
+        d.polygon([(x0 + w * 0.62, y0 + h * 0.62), (x0 + w * 0.74, y0 + h * 0.34),
+                   (x0 + w * 0.86, y0 + h * 0.62)], fill=(120, 120, 120))
+        d.ellipse([x0 + w * 0.76, y0 + h * 0.08, x0 + w * 0.88, y0 + h * 0.24],
+                  fill=(255, 200, 0))
+        for i in range(3):
+            d.line([x0 + w * (0.70 + i * 0.06), y0 + h * 0.30,
+                    x0 + w * (0.70 + i * 0.06), y0 + h * 0.44],
+                   fill=(255, 140, 0), width=2)
+        d.line([x0 + w * 0.10, y0 + h * 0.72, x0 + w * 0.90, y0 + h * 0.72],
+               fill=(255, 255, 255), width=2)
+    elif kind == "growth":
+        d.rectangle([x0, y0 + h * 0.65, x1, y1], fill=(140, 170, 140))
+        for i, hh in enumerate((0.20, 0.32, 0.44, 0.56)):
+            d.rectangle([x0 + w * (0.12 + i * 0.20), y0 + h * (0.65 - hh),
+                         x0 + w * (0.26 + i * 0.20), y0 + h * 0.65],
+                        fill=(46, 125, 50))
+        d.line([x0 + w * 0.10, y0 + h * 0.50, x0 + w * 0.30, y0 + h * 0.38,
+                x0 + w * 0.50, y0 + h * 0.42, x0 + w * 0.72, y0 + h * 0.22,
+                x0 + w * 0.90, y0 + h * 0.12], fill=GREEN, width=4)
+        d.polygon([(x0 + w * 0.86, y0 + h * 0.08), (x0 + w * 0.94, y0 + h * 0.12),
+                   (x0 + w * 0.88, y0 + h * 0.18)], fill=GREEN)
+        d.text((x0 + w * 0.60, y0 + h * 0.70), "4.3%", font=F_TAG, fill=INK)
+    elif kind == "cyber":
+        d.rectangle([x0, y0 + h * 0.62, x1, y1], fill=(90, 100, 120))
+        d.rectangle([x0 + w * 0.18, y0 + h * 0.18, x0 + w * 0.82, y0 + h * 0.62],
+                    fill=(30, 30, 40), outline=(150, 150, 170), width=2)
+        for i in range(3):
+            d.line([x0 + w * 0.26, y0 + h * (0.28 + i * 0.10),
+                    x0 + w * (0.56 + i * 0.06), y0 + h * (0.28 + i * 0.10)],
+                   fill=(80, 220, 120), width=2)
+        d.line([x0 + w * 0.62, y0 + h * 0.24, x0 + w * 0.74, y0 + h * 0.36],
+               fill=RED, width=3)
+        d.line([x0 + w * 0.74, y0 + h * 0.24, x0 + w * 0.62, y0 + h * 0.36],
+               fill=RED, width=3)
+        d.polygon([(x0 + w * 0.44, y0 + h * 0.68), (x0 + w * 0.50, y0 + h * 0.78),
+                   (x0 + w * 0.56, y0 + h * 0.68)], fill=(255, 200, 0))
+    elif kind == "aden":
+        d.rectangle([x0, y0 + h * 0.55, x1, y1], fill=(50, 100, 130))
+        d.rectangle([x0 + w * 0.12, y0 + h * 0.42, x0 + w * 0.60, y0 + h * 0.58],
+                    fill=(200, 200, 200), outline=INK, width=1)
+        d.rectangle([x0 + w * 0.20, y0 + h * 0.30, x0 + w * 0.30, y0 + h * 0.42],
+                    fill=(250, 246, 238), outline=INK, width=1)
+        d.polygon([(x0 + w * 0.66, y0 + h * 0.30), (x0 + w * 0.74, y0 + h * 0.42),
+                   (x0 + w * 0.82, y0 + h * 0.30)], fill=(255, 255, 255))
+        d.line([x0 + w * 0.66, y0 + h * 0.42, x0 + w * 0.82, y0 + h * 0.42],
+               fill=INK, width=2)
+        d.ellipse([x0 + w * 0.72, y0 + h * 0.10, x0 + w * 0.88, y0 + h * 0.30],
+                  fill=(255, 220, 0))
+        d.line([x0 + w * 0.10, y0 + h * 0.70, x0 + w * 0.90, y0 + h * 0.70],
+               fill=(255, 255, 255), width=2)
+        d.line([x0 + w * 0.20, y0 + h * 0.82, x0 + w * 0.80, y0 + h * 0.82],
+               fill=(255, 255, 255), width=2)
+    elif kind == "football":
+        d.rectangle([x0, y0 + h * 0.55, x1, y1], fill=(90, 170, 90))
+        d.line([x0 + w * 0.05, y0 + h * 0.55, x0 + w * 0.95, y0 + h * 0.55],
+               fill=(255, 255, 255), width=2)
+        d.ellipse([x0 + w * 0.40, y0 + h * 0.55, x0 + w * 0.60, y0 + h * 0.75],
+                  fill=(255, 255, 255), outline=INK, width=1)
+        d.polygon([(x0 + w * 0.46, y0 + h * 0.60), (x0 + w * 0.54, y0 + h * 0.60),
+                   (x0 + w * 0.50, y0 + h * 0.68)], fill=INK)
+        d.rectangle([x0 + w * 0.10, y0 + h * 0.10, x0 + w * 0.30, y0 + h * 0.42],
+                    fill=(200, 30, 30))
+        d.rectangle([x0 + w * 0.70, y0 + h * 0.10, x0 + w * 0.90, y0 + h * 0.42],
+                    fill=(255, 255, 255), outline=INK, width=1)
+        d.text((x0 + w * 0.16, y0 + h * 0.20), "7", font=F_HERO_H, fill=(255, 255, 255))
+        d.text((x0 + w * 0.76, y0 + h * 0.20), "8", font=F_HERO_H, fill=RED)
+
+
+# ---- world map: real lon/lat coastlines (lat +84..-58) ----
+N_AMERICA = [(-168, 66), (-160, 58), (-152, 60), (-142, 70), (-128, 70),
+             (-114, 68), (-100, 69), (-93, 66), (-90, 61), (-86, 58),
+             (-82, 55), (-79, 55), (-77, 59), (-73, 62), (-68, 58),
+             (-63, 56), (-59, 50), (-55, 47), (-59, 44), (-65, 44),
+             (-69, 41), (-74, 38), (-76, 34), (-80, 31), (-81, 25),
+             (-83, 29), (-88, 29), (-91, 20), (-87, 21), (-88, 16),
+             (-84, 10), (-79, 8), (-77, 7), (-80, 9), (-85, 12),
+             (-90, 14), (-94, 16), (-98, 17), (-103, 19), (-107, 23),
+             (-111, 24), (-113, 29), (-116, 33), (-121, 36), (-124, 41),
+             (-124, 47), (-128, 51), (-133, 56), (-139, 59), (-147, 60),
+             (-153, 58), (-160, 56), (-166, 60), (-168, 66)]
+GREENLAND = [(-58, 64), (-53, 68), (-48, 72), (-42, 75), (-34, 76),
+             (-26, 73), (-22, 70), (-27, 67), (-36, 64), (-46, 60),
+             (-53, 60), (-58, 64)]
+S_AMERICA = [(-77, 7), (-74, 11), (-68, 11), (-62, 9), (-56, 6), (-51, 4),
+             (-50, 0), (-44, -3), (-35, -8), (-38, -15), (-41, -22),
+             (-48, -28), (-54, -34), (-58, -39), (-62, -41), (-66, -46),
+             (-68, -52), (-70, -55), (-73, -50), (-73, -40), (-72, -30),
+             (-70, -20), (-76, -14), (-80, -6), (-81, 0), (-79, 4), (-77, 7)]
+EURASIA = [(-10, 36), (-9, 42), (-2, 44), (-1, 46), (-4, 48), (-1, 50),
+           (3, 52), (7, 54), (8, 57), (10, 59), (6, 60), (8, 63), (13, 66),
+           (18, 69), (24, 71), (30, 70), (34, 67), (38, 66), (44, 66),
+           (50, 68), (56, 69), (62, 70), (68, 72), (74, 73), (80, 73),
+           (86, 74), (92, 75), (98, 76), (104, 77), (110, 74), (116, 73),
+           (122, 72), (128, 71), (134, 71), (140, 72), (146, 72), (152, 70),
+           (158, 69), (164, 68), (170, 67), (176, 66), (179, 66), (177, 64),
+           (171, 62), (165, 60), (162, 58), (158, 53), (156, 51), (150, 55),
+           (144, 53), (141, 48), (138, 44), (134, 42), (130, 40), (127, 37),
+           (129, 34), (126, 36), (122, 38), (120, 34), (121, 30), (119, 26),
+           (113, 22), (109, 19), (106, 11), (104, 8), (101, 6), (100, 2),
+           (102, 1), (99, 6), (98, 11), (96, 15), (93, 20), (91, 22),
+           (88, 22), (85, 20), (81, 16), (80, 12), (78, 8), (76, 10),
+           (74, 15), (72, 20), (69, 23), (66, 25), (62, 25), (58, 26),
+           (55, 26), (52, 25), (50, 28), (48, 29), (50, 26), (53, 25),
+           (56, 26), (59, 23), (58, 20), (55, 17), (52, 15), (48, 14),
+           (44, 13), (42, 15), (39, 20), (38, 25), (36, 28), (35, 29),
+           (35, 31), (36, 36), (33, 36), (30, 36), (27, 37), (23, 36),
+           (22, 38), (20, 39), (18, 40), (16, 40), (16, 38), (15, 40),
+           (13, 41), (12, 44), (9, 44), (6, 43), (3, 42), (0, 39),
+           (-1, 37), (-3, 36), (-6, 36), (-9, 37), (-10, 36)]
+AFRICA = [(-6, 35), (-10, 31), (-15, 27), (-17, 21), (-17, 15), (-15, 12),
+          (-12, 8), (-8, 5), (-4, 5), (2, 6), (6, 4), (9, 4), (9, 0),
+          (12, -2), (13, -6), (12, -12), (13, -17), (12, -22), (14, -28),
+          (16, -32), (19, -35), (20, -32), (25, -30), (28, -27), (32, -26),
+          (35, -23), (36, -18), (40, -15), (40, -10), (42, -5), (44, 0),
+          (46, 2), (48, 5), (51, 10), (48, 11), (44, 11), (40, 12),
+          (39, 15), (38, 18), (37, 22), (35, 28), (34, 31), (32, 31),
+          (30, 32), (27, 33), (22, 33), (19, 34), (15, 32), (11, 34),
+          (10, 37), (8, 37), (5, 37), (0, 36), (-2, 35), (-6, 35)]
+MADAGASCAR = [(44, -16), (47, -15), (50, -16), (50, -20), (48, -23),
+              (45, -25), (44, -22), (43, -18), (44, -16)]
+AUSTRALIA = [(113, -22), (114, -30), (115, -33), (118, -35), (124, -33),
+             (129, -32), (132, -32), (135, -35), (138, -35), (140, -38),
+             (145, -38), (150, -37), (153, -32), (153, -27), (150, -23),
+             (146, -19), (142, -15), (142, -11), (140, -17), (136, -15),
+             (135, -12), (132, -11), (130, -13), (126, -14), (122, -17),
+             (118, -20), (114, -22), (113, -22)]
+TASMANIA = [(145, -41), (148, -41), (148, -43), (146, -44), (145, -42)]
+NEW_ZEALAND = [(167, -45), (170, -42), (173, -40), (175, -38), (178, -38),
+               (176, -40), (174, -42), (171, -44), (167, -45)]
+BRITAIN = [(-5, 50), (-3, 53), (-5, 56), (-3, 58), (-1, 57), (0, 53),
+           (-1, 51), (-3, 50), (-5, 50)]
+JAPAN = [(130, 31), (132, 33), (134, 34), (136, 35), (138, 35), (140, 36),
+         (141, 39), (141, 41), (140, 43), (142, 44), (143, 42), (141, 40),
+         (139, 38), (137, 36), (135, 34), (132, 33), (130, 31)]
+SUMATRA = [(95, 5), (98, 3), (100, 0), (102, -2), (104, -4), (106, -6),
+           (104, -5), (101, -2), (99, 1), (96, 4), (95, 5)]
+BORNEO = [(109, 1), (111, 3), (114, 4), (117, 6), (119, 2), (117, -1),
+          (114, -3), (111, -3), (109, 0), (109, 1)]
+JAVA = [(105, -6), (108, -7), (111, -7), (114, -8), (114, -9), (111, -8),
+        (107, -8), (105, -7)]
+NEW_GUINEA = [(131, -1), (134, -2), (137, -3), (140, -4), (142, -6),
+              (144, -8), (141, -8), (138, -7), (135, -5), (132, -3), (131, -1)]
+
+LAND = [N_AMERICA, GREENLAND, S_AMERICA, EURASIA, AFRICA, MADAGASCAR,
+        AUSTRALIA, TASMANIA, NEW_ZEALAND, BRITAIN, JAPAN, SUMATRA, BORNEO,
+        JAVA, NEW_GUINEA]
+
+MAP_PINS = [(n, lon, lat) for (n, _m, _h, _b, _s, _t, _k, lon, lat)
+              in HEROES + MEDIUMS]
+
+
+def draw_map(d, b):
+    x0, y0, x1, y1 = b
+    d.rectangle(b, fill=(216, 226, 228))
+    mx, my = x1 - x0, y1 - y0
+
+    def P(px, py):
+        return (x0 + px / 360.0 * mx, y0 + py / 170.0 * my)
+
+    def LL(lon, lat):
+        return (lon + 180.0, (84.0 - lat) * 170.0 / 142.0)
+
+    grid = (175, 190, 198)
+    for lon in range(-150, 181, 30):
+        gx, _ = P(*LL(lon, 0))
+        yy = y0
+        while yy < y1:
+            d.rectangle([gx - 1, yy, gx + 1, yy + 2], fill=grid)
+            yy += 6
+    for lat in (60, 30, 0, -30):
+        _, gy = P(*LL(0, lat))
+        xx = x0
+        while xx < x1:
+            d.rectangle([xx, gy - 1, xx + 2, gy + 1], fill=grid)
+            xx += 6
+    land = (178, 196, 158)
+    for poly in LAND:
+        d.polygon([P(*LL(*p)) for p in poly], fill=land)
+    d.rectangle(b, outline=(150, 150, 140), width=1)
+    for num, lon, lat in MAP_PINS:
+        cx, cy = P(*LL(lon, lat))
+        d.ellipse([cx - 8, cy - 8, cx + 8, cy + 8], fill=RED,
+                  outline=(255, 255, 255), width=1)
+        t = str(num)
+        tw = d.textlength(t, font=F_SMALL)
+        d.text((cx - tw / 2, cy - 6), t, font=F_SMALL, fill=(255, 255, 255))
+
+
+# ---- page ----
+def main():
+    im = Image.new("RGB", (W, H), PAPER)
+    d = ImageDraw.Draw(im)
+
+    # masthead
+    d.text((12, 8), "THE WORLD IN ONE DAY", font=F_TITLE, fill=INK)
+    d.text((12, 72), "SUNDAY 29 NOVEMBER 2026", font=F_DATE, fill=RED)
+    d.text((12, 102),
+           "35 stories from every region, checked against Reuters, AP, AFP, BBC, NPR.",
+           font=F_LEDE, fill=MUTED)
+    d.line([12, 122, 1012, 122], fill=RED, width=3)
+
+    # stat band
+    x = 12
+    for s in STATS:
+        w = draw_tag(d, x, 130, s)
+        x += w + 8
+
+    # region chips
+    x = 12
+    for name, n in REGIONS:
+        t = f"{name} {n}"
+        w = d.textlength(t, font=F_CHIP) + 12
+        d.rounded_rectangle([x, 158, x + w, 180], radius=8,
+                            outline=(120, 110, 95), width=1)
+        d.text((x + 6, 163), t, font=F_CHIP, fill=INK)
+        x += w + 6
+    d.text((12, 188), "ALL TIMES UTC  ·  " + UTC_STRIP, font=F_UTC, fill=MUTED)
+    d.line([12, 208, 1012, 208], fill=LINE, width=1)
+
+    # heroes: 3 cards, 324 x 246 at y 216
+    for i, (num, mark, head, body, src, tag, scene, _lon, _lat) in enumerate(HEROES):
+        cx = 12 + i * 338
+        cy, cw, ch = 216, 324, 246
+        d.rectangle([cx, cy, cx + cw, cy + ch], fill=CARD, outline=LINE, width=1)
+        draw_scene(d, (cx + 1, cy + 1, cx + cw - 1, cy + 118), scene)
+        draw_badge(d, cx + 18, cy + 18, num)
+        draw_mark(d, cx + 10, cy + 126, mark)
+        draw_tag(d, cx + cw - 118, cy + 126, tag)
+        lines = fit_text(d, head, F_HERO_H, cw - 20, 2)
+        yy = cy + 148
+        for ln in lines:
+            d.text((cx + 10, yy), ln, font=F_HERO_H, fill=INK)
+            yy += 24
+        lines = fit_text(d, body, F_HERO_B, cw - 20, 2)
+        for ln in lines:
+            d.text((cx + 10, yy), ln, font=F_HERO_B, fill=(60, 60, 60))
+            yy += 17
+        d.text((cx + 10, cy + ch - 12), src, font=F_SRC, fill=MUTED)
+
+    # mediums: 2 rows x 5 cols, 192 x 136
+    for i, (num, mark, head, body, src, tag, scene, _lon, _lat) in enumerate(MEDIUMS):
+        r, c = divmod(i, 5)
+        cx = 12 + c * 200
+        cy = 470 + r * 144
+        cw, ch = 192, 136
+        d.rectangle([cx, cy, cx + cw, cy + ch], fill=CARD, outline=LINE, width=1)
+        draw_scene(d, (cx + 1, cy + 1, cx + cw - 1, cy + 62), scene)
+        draw_badge(d, cx + 14, cy + 14, num)
+        draw_mark(d, cx + 6, cy + 66, mark)
+        lines = fit_text(d, head, F_MED_H, cw - 12, 2)
+        yy = cy + 84
+        for ln in lines:
+            d.text((cx + 6, yy), ln, font=F_MED_H, fill=INK)
+            yy += 17
+        d.text((cx + 6, cy + ch - 14), src, font=F_SRC, fill=MUTED)
+        tw = d.textlength(tag, font=F_TAG)
+        d.text((cx + cw - 6 - tw, cy + ch - 14), tag, font=F_TAG, fill=GOLD)
+
+    # bottom: ALSO list (left) + map (right)
+    d.text((12, 758), "ALSO TODAY", font=F_DATE, fill=INK)
+    d.line([12, 788, 636, 788], fill=RED, width=2)
+    for i, t in enumerate(ALSO):
+        col, row = divmod(i, 11)
+        ax = 12 + col * 316
+        ay = 796 + row * 17
+        d.text((ax, ay), f"{14 + i}. {t}", font=F_ALSO, fill=INK)
+
+    d.text((648, 758), "WHERE IT HAPPENED", font=F_DATE, fill=INK)
+    draw_map(d, (648, 786, 1012, 938))
+    key1 = "1 MADRID · 2 TAIPEI · 3 KHASAB · 4 VIENNA"
+    key2 = "5 JERUSALEM · 6 LAKENHEATH · 7 GAZA · 8 MOE BYE · 9 NIZHYN"
+    key3 = "10 WASHINGTON · 11 LONDON · 12 GULF OF ADEN · 13 MANCHESTER"
+    d.text((648, 942), key1, font=F_KEY, fill=MUTED)
+    d.text((648, 956), key2, font=F_KEY, fill=MUTED)
+    d.text((648, 970), key3, font=F_KEY, fill=MUTED)
+
+    # footer: date check + how sure
+    d.rectangle([12, 986, 1012, 1018], fill=(232, 226, 214))
+    d.text((20, 991), "DATE CHECK  " + DATE_CHECK, font=F_FOOT, fill=INK)
+    lx = 20
+    d.text((lx, 1005), "HOW SURE", font=F_FOOT, fill=INK)
+    lx += d.textlength("HOW SURE  ", font=F_FOOT)
+    for mark, c in [("OFFICIAL", NAVY), ("CONFIRMED", GREEN),
+                    ("REPORTED", AMBER), ("CLAIM", RED)]:
+        d.rectangle([lx, 1007, lx + 8, 1015], fill=c)
+        lx += 11
+        d.text((lx, 1005), mark, font=F_FOOT, fill=INK)
+        lx += d.textlength(mark + "   ", font=F_FOOT)
+
+    im.save("entry.png")
+    print("saved entry.png")
+    if TRUNC:
+        print("TRUNCATED:")
+        for t in TRUNC:
+            print(" ", t)
+    else:
+        print("truncation: 0")
+
+
+if __name__ == "__main__":
+    main()
