@@ -706,7 +706,10 @@ def main():
         col, row = divmod(i, 11)
         ax = 12 + col * 316
         ay = 809 + row * 15
-        d.text((ax, ay), f"{14 + i}. {t}", font=F_ALSO, fill=INK)
+        num_s = f"{14 + i}. "
+        d.text((ax, ay), num_s, font=F_ALSO, fill=RED)
+        d.text((ax + d.textlength(num_s, font=F_ALSO), ay), t,
+               font=F_ALSO, fill=INK)
 
     d.text((648, 777), "WHERE IT HAPPENED", font=F_DATE, fill=INK)
     draw_map(d, (648, 801, 1012, 931))
