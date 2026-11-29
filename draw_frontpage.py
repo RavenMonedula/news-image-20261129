@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Draw 'The World in One Day - 29 November 2026' (1024x1024 PNG).
+"""Draw 'The World in One Day - 29 November 2026' v2 (1024x1024 PNG).
 
-Format: coloured status marks (OFFICIAL navy, CONFIRMED green, REPORTED
-amber, CLAIM red) + gold stat tags + red story-number badges 1-13 matching
-the map pins + real lon/lat world map + UTC strip + date check.
+Format (from the user's 3 reference concepts): coloured status marks
+(OFFICIAL navy, CONFIRMED green, REPORTED amber, CLAIM red) + gold stat
+tags + red story-number badges 1-13 matching the map pins + WHY IT MATTERS
+on heroes + UTC strip + ALSO list with sources + real lon/lat world map +
+two-line DATE CHECK with a correction. Every story verified as 29 Nov.
 """
 from PIL import Image, ImageDraw, ImageFont
 
@@ -35,6 +37,8 @@ F_CHIP = font("DejaVuSans-Bold.ttf", 13)
 F_UTC = font("DejaVuSans.ttf", 13)
 F_HERO_H = font("DejaVuSerif-Bold.ttf", 21)
 F_HERO_B = font("DejaVuSans.ttf", 14)
+F_WHY_L = font("DejaVuSans-Bold.ttf", 11)
+F_WHY = font("DejaVuSans.ttf", 12)
 F_MED_H = font("DejaVuSerif-Bold.ttf", 15)
 F_MED_B = font("DejaVuSans.ttf", 11)
 F_SRC = font("DejaVuSans.ttf", 10)
@@ -101,78 +105,96 @@ def draw_tag(d, x, y, tag):
     return w
 
 
-# ---- stories: (num, mark, headline, body, source, gold tag, scene, lon, lat)
+# ---- stories: (num, mark, headline, body, why, source, gold tag, scene, lon, lat)
 HEROES = [
     (1, "CONFIRMED", "Spain votes today",
-     "Snap election: 38.7m voters pick a new Congress. PP leads; a PP-Vox deal is likely.",
+     "38.7m voters choose 350 Congress seats; 176 make a majority. Polls close 20:00 CET.",
+     "A PP-Vox win puts the far right in government for the first time since Franco.",
      "REUTERS", "38.7M VOTE", "ballot", -3.7, 40.4),
     (2, "CONFIRMED", "Taiwan: referendum passes",
      "Nuclear referendum passes 62%; KMT takes 11 of 22 posts to the DPP's 10.",
+     "Ends the 'nuclear-free homeland' policy; the DPP's best local night in a decade.",
      "ANI", "62% YES", "referendum", 121.6, 25.0),
     (3, "REPORTED", "Two more tankers hit in Hormuz",
      "Two more tankers hit mines near Khasab, IRGC Navy says; the strait stays closed.",
+     "The Gulf's oil route is shut by war; every hull is a rumour until it is named.",
      "IRGC / ANI", "2 MORE HIT", "tankers", 56.2, 26.2),
 ]
 
 MEDIUMS = [
-    (4, "CONFIRMED", "OPEC+ meets on 2027 quotas",
+    (4, "REPORTED", "Kyiv: 140 drones overnight",
+     "Ukraine's air force counts 140 drones in the night barrage, 101 downed.",
+     "UKR AF", "101 DOWNED", "drones", 30.5, 50.5),
+    (5, "REPORTED", "Saudi stops 3 Houthi missiles",
+     "Sunday wave: one ballistic missile to Riyadh, two to the Eastern Province.",
+     "SPA", "3 STOPPED", "missiles", 46.7, 24.6),
+    (6, "CONFIRMED", "Swiss vote on pensions, taxes",
+     "Four questions in one day: VAT rise for pensions, fireworks curbs, couples' tax.",
+     "SWI", "4 VOTES", "ballot", 5.5, 48.0),
+    (7, "CONFIRMED", "OPEC+ meets on 2027 quotas",
      "21 members meet online today; Q1 targets expected to hold. Brent $95.44.",
      "REUTERS", "BRENT $95.44", "opec", 16.4, 48.2),
-    (5, "REPORTED", "Israel unity talks open",
+    (8, "REPORTED", "Israel unity talks open",
      "Eisenkot invites Netanyahu to negotiate now; rotation deal on the table.",
-     "REUTERS", "UNITY TALKS", "unity", 38.5, 33.5),
-    (6, "REPORTED", "US downs Iran-linked drones",
+     "REUTERS", "UNITY TALKS", "unity", 37.5, 33.0),
+    (9, "REPORTED", "US downs Iran-linked drones",
      "US intercepts drones believed to have Iran ties at a UK air station.",
-     "FT", "DRONES DOWNED", "drones", 3.5, 53.5),
-    (7, "CLAIM", "Hamas: al-Hayya survived",
+     "FT", "DRONES DOWNED", "drones", 0.5, 52.4),
+    (10, "CLAIM", "Hamas: al-Hayya survived",
      "Hamas says Israel tried to kill Izz al-Din al-Hayya in Gaza City; he lived.",
      "HAMAS", "SURVIVED", "gaza", 33.0, 30.0),
-    (8, "REPORTED", "Myanmar strikes kill 60",
+    (11, "REPORTED", "Myanmar strikes kill 60",
      "Three days of airstrikes, 21 dead at a wedding in Moe Bye, five of them children.",
-     "WITNESSES", "60 DEAD", "myanmar", 97.0, 19.7),
-    (9, "REPORTED", "Russia strikes kill 10 in Ukraine",
-     "Seven dead in Nizhyn; a Kremenchuk strike injures four, three of them children.",
-     "UKRAINE", "10 KILLED", "ukraine", 31.9, 51.0),
-    (10, "OFFICIAL", "US growth revised to 4.3%",
-     "Third-quarter growth revised up; Trump objects to the figures.",
-     "BEA", "4.3%", "growth", -77.0, 38.9),
-    (11, "REPORTED", "UK pensions hit by cyber attack",
-     "Deliberate attack caused an outage; payments continued, department says.",
-     "UK GOVT", "CYBER ATTACK", "cyber", -1.5, 50.3),
-    (12, "REPORTED", "Aden hijack ends, crew safe",
-     "Armed men leave a hijacked ship in the Gulf of Aden; all crew safe.",
-     "MARITIME", "CREW SAFE", "aden", 45.0, 12.5),
-    (13, "CONFIRMED", "Fernandes stays at United",
-     "Bruno Fernandes extends his Manchester United deal to summer 2028.",
-     "MAN UTD", "TO 2028", "football", -4.0, 54.5),
+     "AFP", "60 DEAD", "myanmar", 97.0, 19.7),
+    (12, "CONFIRMED", "Davis Cup final today",
+     "Spain face Italy in Bologna, 15:00 CET; Spain beat Britain 2-0 in the semis.",
+     "ATP", "FINAL", "tennis", 13.5, 43.0),
+    (13, "CONFIRMED", "Qatar GP today",
+     "Race 16:00 UTC in Lusail; Russell on pole, 1:21.695.",
+     "F1", "POLE 1:21.695", "race", 51.5, 25.4),
 ]
 
 ALSO = [
-    "Karachi collapse toll 11", "Deir ez-Zor: 2 Syrian security killed",
-    "Albania protests demand PM resign", "Lebanon fears Israeli sea zone",
-    "Iran claims drone downed over Hormuz", "WWE's Bronson Reed dies, 38",
-    "WHO: measles gaps in SE Asia", "UN: hunger worsens in 16 hotspots",
-    "Canada backs Syria rebuild", "USAID site stresses 'weaponization'",
-    "Akasa Air extends Jeddah halt", "Princess Kate mountain film",
-    "Davis Cup final today: Spain in", "Arsenal host Man City, 16:30",
-    "Spain: 163,000 ballots suspended", "Iran FM: Navy guards the Gulf",
-    "US denies Cloud One breach fears", "Greek president in Istanbul",
-    "Zelensky meets Europe court chief", "Tokyo talks push MDB lending",
-    "Spain: 1m+ postal votes to count", "Netanyahu: 4 more months first",
+    "Kunar toll rises to 10 dead, 110 hurt — AP",
+    "Deir ez-Zor: 2 security killed — Reuters",
+    "Lebanon fears Israeli sea zone — Reuters",
+    "Iran claims drone downed over Hormuz — IRNA",
+    "WWE's Bronson Reed dies, 38 — AP",
+    "WHO: measles gaps in SE Asia — WHO",
+    "UN: hunger worsens in 16 hotspots — UN",
+    "Canada backs Syria rebuild — Reuters",
+    "USAID site stresses 'weaponization' — USAID",
+    "Akasa Air extends Jeddah halt — Reuters",
+    "Princess Kate mountain film — BBC",
+    "Arsenal host Man City, 16:30 — BBC",
+    "Spain: 163,000 ballots suspended — Reuters",
+    "Iran FM: Navy guards the Gulf — IRNA",
+    "US denies Cloud One breach fears — Pentagon",
+    "Greek president in Istanbul — ANA",
+    "Zelensky meets Europe court chief — Reuters",
+    "Tokyo talks push MDB lending — Reuters",
+    "Spain: 1m+ postal votes to count — El País",
+    "UK pensions still offline after attack — UK govt",
+    "Cygnus launches to ISS, 15:47 UTC — NASA",
+    "US: busiest travel day ever, 3M+ flyers — TSA",
 ]
 
-REGIONS = [("EUROPE", 13), ("MID EAST", 10), ("N AMERICA", 5),
+REGIONS = [("EUROPE", 13), ("MID EAST", 9), ("N AMERICA", 6),
            ("EAST ASIA", 2), ("SE ASIA", 2), ("S+C ASIA", 2), ("WORLD", 1)]
 
-STATS = ["38.7M VOTERS", "62% YES", "2 TANKERS HIT", "176 SEATS",
-         "60 DEAD", "$95.44 BRENT"]
+STATS = ["38.7M VOTERS", "62% YES", "140 DRONES", "101 DOWNED",
+         "3 MISSILES", "$95.44 BRENT"]
 
-UTC_STRIP = ("00:30 Taipei results  ·  08:00 Spain polls open  ·  "
-             "15:30 Arsenal-City  ·  19:00 Spain polls close  ·  "
-             "20:00 First results")
+UTC_STRIP = ("00:30 Taipei  ·  08:00 Spain polls open  ·  "
+             "12:00 Swiss close  ·  14:00 Davis Cup  ·  "
+             "16:00 Qatar GP  ·  19:00 Spain polls close")
 
-DATE_CHECK = ("NOT 28 NOV: Kunar blast  ·  Black Friday $13.1bn  ·  "
-              "Macy's parade  ·  Falklands ruling  ·  Trump-Putin post (26 Nov)")
+DATE_CHECK_1 = ("DATE CHECK — Every story happened, or was first reported, "
+                  "on Sunday 29 Nov 2026. Left out (all Sat): LA quake, "
+                  "Kunar blast, Macy's, Tirana, Brentford, Aden, Kamchatka.")
+DATE_CHECK_2 = ("UK migration, Krasnodar (26 Nov) · US growth 4.3% (25 Nov) "
+                "· Fernandes (27 Nov). CORRECTION: Kyiv's barrage was 140 "
+                "drones, 101 downed — 1,246 is Russia's CLAIM.")
 
 
 # ---- flat-illustration scenes (drawn at the card's scene box) ----
@@ -185,7 +207,8 @@ def draw_scene(d, b, kind):
            "gaza": (214, 196, 170), "myanmar": (214, 190, 160),
            "ukraine": (190, 200, 220), "growth": (190, 216, 190),
            "cyber": (170, 180, 200), "aden": (180, 206, 226),
-           "football": (150, 200, 150)}[kind]
+           "football": (150, 200, 150), "missiles": (30, 40, 70),
+           "tennis": (120, 180, 110), "race": (180, 180, 180)}[kind]
     d.rectangle(b, fill=sky)
     if kind == "ballot":
         d.rectangle([x0, y0 + h * 0.62, x1, y1], fill=(120, 160, 110))
@@ -389,6 +412,58 @@ def draw_scene(d, b, kind):
                     fill=(255, 255, 255), outline=INK, width=1)
         d.text((x0 + w * 0.16, y0 + h * 0.20), "7", font=F_HERO_H, fill=(255, 255, 255))
         d.text((x0 + w * 0.76, y0 + h * 0.20), "8", font=F_HERO_H, fill=RED)
+    elif kind == "missiles":
+        d.rectangle([x0, y0 + h * 0.70, x1, y1], fill=(90, 80, 60))
+        for i, (sx, sy) in enumerate([(0.15, 0.15), (0.45, 0.08), (0.70, 0.20)]):
+            d.line([x0 + w * sx, y0 + h * sy, x0 + w * (sx + 0.12),
+                    y0 + h * (sy + 0.30)], fill=(255, 120, 40), width=4)
+            d.ellipse([x0 + w * (sx + 0.10), y0 + h * (sy + 0.28),
+                       x0 + w * (sx + 0.16), y0 + h * (sy + 0.38)],
+                      fill=(255, 200, 0))
+        d.ellipse([x0 + w * 0.30, y0 + h * 0.55, x0 + w * 0.44, y0 + h * 0.72],
+                  fill=(255, 140, 0))
+        d.ellipse([x0 + w * 0.60, y0 + h * 0.58, x0 + w * 0.70, y0 + h * 0.70],
+                  fill=(255, 200, 0))
+        d.line([x0 + w * 0.05, y0 + h * 0.80, x0 + w * 0.95, y0 + h * 0.80],
+               fill=(255, 255, 255), width=2)
+    elif kind == "tennis":
+        d.rectangle([x0, y0 + h * 0.55, x1, y1], fill=(60, 140, 80))
+        d.rectangle([x0 + w * 0.10, y0 + h * 0.10, x0 + w * 0.90, y0 + h * 0.55],
+                    fill=(90, 170, 110), outline=(255, 255, 255), width=2)
+        d.line([x0 + w * 0.10, y0 + h * 0.32, x0 + w * 0.90, y0 + h * 0.32],
+               fill=(255, 255, 255), width=2)
+        d.line([x0 + w * 0.50, y0 + h * 0.10, x0 + w * 0.50, y0 + h * 0.55],
+               fill=(255, 255, 255), width=2)
+        d.rectangle([x0 + w * 0.08, y0 + h * 0.60, x0 + w * 0.92, y0 + h * 0.66],
+                    fill=(40, 40, 40))
+        d.line([x0 + w * 0.08, y0 + h * 0.60, x0 + w * 0.92, y0 + h * 0.60],
+               fill=(255, 255, 255), width=2)
+        d.ellipse([x0 + w * 0.66, y0 + h * 0.18, x0 + w * 0.76, y0 + h * 0.32],
+                  fill=(220, 240, 60), outline=INK, width=1)
+        d.text((x0 + w * 0.16, y0 + h * 0.68), "15:00 CET", font=F_TAG,
+               fill=(255, 255, 255))
+    elif kind == "race":
+        d.rectangle([x0, y0 + h * 0.45, x1, y1], fill=(120, 120, 120))
+        d.rectangle([x0, y0 + h * 0.45, x1, y0 + h * 0.55], fill=(70, 70, 70))
+        for i in range(6):
+            d.rectangle([x0 + w * (0.05 + i * 0.16), y0 + h * 0.48,
+                         x0 + w * (0.11 + i * 0.16), y0 + h * 0.52],
+                        fill=(255, 255, 255))
+        d.rectangle([x0 + w * 0.20, y0 + h * 0.58, x0 + w * 0.62, y0 + h * 0.78],
+                    fill=(200, 30, 30))
+        d.rectangle([x0 + w * 0.30, y0 + h * 0.52, x0 + w * 0.50, y0 + h * 0.60],
+                    fill=(250, 246, 238), outline=INK, width=1)
+        d.ellipse([x0 + w * 0.24, y0 + h * 0.76, x0 + w * 0.32, y0 + h * 0.86],
+                  fill=(20, 20, 20))
+        d.ellipse([x0 + w * 0.52, y0 + h * 0.76, x0 + w * 0.60, y0 + h * 0.86],
+                  fill=(20, 20, 20))
+        for r in range(2):
+            for c in range(3):
+                d.rectangle([x0 + w * (0.78 + c * 0.06), y0 + h * (0.12 + r * 0.08),
+                             x0 + w * (0.84 + c * 0.06), y0 + h * (0.20 + r * 0.08)],
+                            fill=(20, 20, 20) if (r + c) % 2 == 0 else (255, 255, 255))
+        d.line([x0 + w * 0.78, y0 + h * 0.12, x0 + w * 0.78, y0 + h * 0.28],
+               fill=INK, width=2)
 
 
 # ---- world map: real lon/lat coastlines (lat +84..-58) ----
@@ -470,8 +545,7 @@ LAND = [N_AMERICA, GREENLAND, S_AMERICA, EURASIA, AFRICA, MADAGASCAR,
         AUSTRALIA, TASMANIA, NEW_ZEALAND, BRITAIN, JAPAN, SUMATRA, BORNEO,
         JAVA, NEW_GUINEA]
 
-MAP_PINS = [(n, lon, lat) for (n, _m, _h, _b, _s, _t, _k, lon, lat)
-              in HEROES + MEDIUMS]
+MAP_PINS = [(h[0], h[-2], h[-1]) for h in HEROES + MEDIUMS]
 
 
 def draw_map(d, b):
@@ -520,8 +594,8 @@ def main():
     d.text((12, 8), "THE WORLD IN ONE DAY", font=F_TITLE, fill=INK)
     d.text((12, 72), "SUNDAY 29 NOVEMBER 2026", font=F_DATE, fill=RED)
     d.text((12, 102),
-           "35 stories from every region, checked against Reuters, AP, AFP, BBC, NPR.",
-           font=F_LEDE, fill=MUTED)
+           "Spain votes in a snap election  ·  Two more tankers hit by mines in Hormuz  ·  Taiwan's referendum passes 62%",
+           font=F_LEDE, fill=RED)
     d.line([12, 122, 1012, 122], fill=RED, width=3)
 
     # stat band
@@ -542,32 +616,39 @@ def main():
     d.text((12, 188), "ALL TIMES UTC  ·  " + UTC_STRIP, font=F_UTC, fill=MUTED)
     d.line([12, 208, 1012, 208], fill=LINE, width=1)
 
-    # heroes: 3 cards, 324 x 246 at y 216
-    for i, (num, mark, head, body, src, tag, scene, _lon, _lat) in enumerate(HEROES):
+    # heroes: 3 cards, 324 x 270 at y 216
+    for i, (num, mark, head, body, why, src, tag, scene, _lon, _lat) in enumerate(HEROES):
         cx = 12 + i * 338
-        cy, cw, ch = 216, 324, 246
+        cy, cw, ch = 216, 324, 270
         d.rectangle([cx, cy, cx + cw, cy + ch], fill=CARD, outline=LINE, width=1)
-        draw_scene(d, (cx + 1, cy + 1, cx + cw - 1, cy + 118), scene)
+        draw_scene(d, (cx + 1, cy + 1, cx + cw - 1, cy + 96), scene)
         draw_badge(d, cx + 18, cy + 18, num)
-        draw_mark(d, cx + 10, cy + 126, mark)
-        draw_tag(d, cx + cw - 118, cy + 126, tag)
+        draw_mark(d, cx + 10, cy + 104, mark)
+        draw_tag(d, cx + cw - 118, cy + 104, tag)
         lines = fit_text(d, head, F_HERO_H, cw - 20, 2)
-        yy = cy + 148
+        yy = cy + 126
         for ln in lines:
             d.text((cx + 10, yy), ln, font=F_HERO_H, fill=INK)
-            yy += 24
+            yy += 23
         lines = fit_text(d, body, F_HERO_B, cw - 20, 2)
+        yy = cy + 172
         for ln in lines:
             d.text((cx + 10, yy), ln, font=F_HERO_B, fill=(60, 60, 60))
-            yy += 17
+            yy += 16
+        d.text((cx + 10, cy + 208), "WHY IT MATTERS", font=F_WHY_L, fill=RED)
+        lines = fit_text(d, why, F_WHY, cw - 20, 2)
+        yy = cy + 222
+        for ln in lines:
+            d.text((cx + 10, yy), ln, font=F_WHY, fill=(60, 60, 60))
+            yy += 14
         d.text((cx + 10, cy + ch - 12), src, font=F_SRC, fill=MUTED)
 
-    # mediums: 2 rows x 5 cols, 192 x 136
+    # mediums: 2 rows x 5 cols, 192 x 132
     for i, (num, mark, head, body, src, tag, scene, _lon, _lat) in enumerate(MEDIUMS):
         r, c = divmod(i, 5)
         cx = 12 + c * 200
-        cy = 470 + r * 144
-        cw, ch = 192, 136
+        cy = 494 + r * 140
+        cw, ch = 192, 132
         d.rectangle([cx, cy, cx + cw, cy + ch], fill=CARD, outline=LINE, width=1)
         draw_scene(d, (cx + 1, cy + 1, cx + cw - 1, cy + 62), scene)
         draw_badge(d, cx + 14, cy + 14, num)
@@ -577,31 +658,32 @@ def main():
         for ln in lines:
             d.text((cx + 6, yy), ln, font=F_MED_H, fill=INK)
             yy += 17
-        d.text((cx + 6, cy + ch - 14), src, font=F_SRC, fill=MUTED)
+        d.text((cx + 6, cy + ch - 12), src, font=F_SRC, fill=MUTED)
         tw = d.textlength(tag, font=F_TAG)
-        d.text((cx + cw - 6 - tw, cy + ch - 14), tag, font=F_TAG, fill=GOLD)
+        d.text((cx + cw - 6 - tw, cy + ch - 12), tag, font=F_TAG, fill=GOLD)
 
     # bottom: ALSO list (left) + map (right)
-    d.text((12, 758), "ALSO TODAY", font=F_DATE, fill=INK)
-    d.line([12, 788, 636, 788], fill=RED, width=2)
+    d.text((12, 774), "ALSO ON SUNDAY 29 NOVEMBER", font=F_DATE, fill=INK)
+    d.line([12, 800, 636, 800], fill=RED, width=2)
     for i, t in enumerate(ALSO):
         col, row = divmod(i, 11)
         ax = 12 + col * 316
-        ay = 796 + row * 17
+        ay = 806 + row * 15
         d.text((ax, ay), f"{14 + i}. {t}", font=F_ALSO, fill=INK)
 
-    d.text((648, 758), "WHERE IT HAPPENED", font=F_DATE, fill=INK)
-    draw_map(d, (648, 786, 1012, 938))
-    key1 = "1 MADRID · 2 TAIPEI · 3 KHASAB · 4 VIENNA"
-    key2 = "5 JERUSALEM · 6 LAKENHEATH · 7 GAZA · 8 MOE BYE · 9 NIZHYN"
-    key3 = "10 WASHINGTON · 11 LONDON · 12 GULF OF ADEN · 13 MANCHESTER"
-    d.text((648, 942), key1, font=F_KEY, fill=MUTED)
-    d.text((648, 956), key2, font=F_KEY, fill=MUTED)
-    d.text((648, 970), key3, font=F_KEY, fill=MUTED)
+    d.text((648, 774), "WHERE IT HAPPENED", font=F_DATE, fill=INK)
+    draw_map(d, (648, 798, 1012, 930))
+    key1 = "1 MADRID · 2 TAIPEI · 3 KHASAB · 4 KYIV"
+    key2 = "5 RIYADH · 6 BERN · 7 VIENNA · 8 JERUSALEM · 9 LAKENHEATH"
+    key3 = "10 GAZA · 11 MOE BYE · 12 BOLOGNA · 13 LUSAIL"
+    d.text((648, 932), key1, font=F_KEY, fill=MUTED)
+    d.text((648, 946), key2, font=F_KEY, fill=MUTED)
+    d.text((648, 960), key3, font=F_KEY, fill=MUTED)
 
-    # footer: date check + how sure
-    d.rectangle([12, 986, 1012, 1018], fill=(232, 226, 214))
-    d.text((20, 991), "DATE CHECK  " + DATE_CHECK, font=F_FOOT, fill=INK)
+    # footer: date check (2 lines) + how sure
+    d.rectangle([12, 972, 1012, 1018], fill=(232, 226, 214))
+    d.text((20, 977), DATE_CHECK_1, font=F_FOOT, fill=INK)
+    d.text((20, 991), DATE_CHECK_2, font=F_FOOT, fill=INK)
     lx = 20
     d.text((lx, 1005), "HOW SURE", font=F_FOOT, fill=INK)
     lx += d.textlength("HOW SURE  ", font=F_FOOT)
