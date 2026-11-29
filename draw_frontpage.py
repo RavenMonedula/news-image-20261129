@@ -192,8 +192,9 @@ ALSO = [
     "US: busiest travel day ever, 3M+ flyers — TSA",
 ]
 
-REGIONS = [("EUROPE", 13), ("MID EAST", 9), ("N AMERICA", 6),
-           ("EAST ASIA", 2), ("SE ASIA", 2), ("S+C ASIA", 2), ("WORLD", 1)]
+REGIONS = [("EUROPE", 13, NAVY), ("MIDDLE EAST", 9, RED),
+           ("NORTH AMERICA", 6, (0, 112, 192)), ("ASIA", 6, (0, 128, 128)),
+           ("WORLD", 1, (120, 120, 120))]
 
 STATS = [("38.7M", "voters in Spain today"),
          ("62%", "yes, Taiwan referendum"),
@@ -609,7 +610,7 @@ def main():
 
     # masthead: tiny title, giant date (per the 3 reference concepts)
     d.text((12, 8), "THE WORLD IN ONE DAY", font=F_TOP, fill=INK)
-    counts = "35 STORIES · 7 REGIONS · ALL FROM SUNDAY 29 NOVEMBER 2026"
+    counts = "35 STORIES · 5 REGIONS · ALL FROM SUNDAY 29 NOVEMBER 2026"
     cw_counts = d.textlength(counts, font=F_TOP)
     d.text((1012 - cw_counts, 8), counts, font=F_TOP, fill=MUTED)
     d.line([12, 21, 1012, 21], fill=RED, width=2)
@@ -631,14 +632,13 @@ def main():
             d.line([12 + cell * i, 117, 12 + cell * i, 157], fill=LINE, width=1)
     d.line([12, 159, 1012, 159], fill=LINE, width=1)
 
-    # region chips
+    # region chips: solid colours, white text (per the reference concepts)
     x = 12
-    for name, n in REGIONS:
+    for name, n, c in REGIONS:
         t = f"{name} {n}"
         w = d.textlength(t, font=F_CHIP) + 12
-        d.rounded_rectangle([x, 165, x + w, 187], radius=8,
-                            outline=(120, 110, 95), width=1)
-        d.text((x + 6, 170), t, font=F_CHIP, fill=INK)
+        d.rounded_rectangle([x, 165, x + w, 187], radius=8, fill=c)
+        d.text((x + 6, 170), t, font=F_CHIP, fill=(255, 255, 255))
         x += w + 6
 
     # UTC strip: navy bar, white text
