@@ -2,7 +2,7 @@
 """Draw 'The World in One Day - 29 November 2026' v3 (1024x1024 PNG).
 
 Layout from the user's 3 reference concepts: tiny 'THE WORLD IN ONE DAY'
-top line, giant serif 'Sunday 29 November 2026', red serif lede, stat band
+top line with a red rule under it, giant serif 'Sunday 29 November 2026', red serif lede, stat band
 with big red numbers + captions, region chips, navy UTC bar, 3 heroes with
 kicker + city line + WHY IT MATTERS, 10 mediums with scene-top gold tag +
 city line, ALSO list with sources, real lon/lat world map, red DATE CHECK
@@ -612,44 +612,45 @@ def main():
     counts = "35 STORIES · 7 REGIONS · ALL FROM SUNDAY 29 NOVEMBER 2026"
     cw_counts = d.textlength(counts, font=F_TOP)
     d.text((1012 - cw_counts, 8), counts, font=F_TOP, fill=MUTED)
-    d.text((12, 22), "Sunday 29 November 2026", font=F_DATE_BIG, fill=INK)
-    d.text((12, 82),
+    d.line([12, 21, 1012, 21], fill=RED, width=2)
+    d.text((12, 27), "Sunday 29 November 2026", font=F_DATE_BIG, fill=INK)
+    d.text((12, 87),
            "Spain votes in a snap election  ·  Tankers hit by mines in Hormuz  ·  Taiwan's referendum passes 62%",
            font=F_LEDE, fill=RED)
-    d.line([12, 106, 1012, 106], fill=RED, width=3)
+    d.line([12, 111, 1012, 111], fill=RED, width=3)
 
     # stat band: big number + small caption, 6 cells
     cell = 1000 / 6
     for i, (num, cap) in enumerate(STATS):
         cx_cell = 12 + cell * i + cell / 2
         nw = d.textlength(num, font=F_STAT_N)
-        d.text((cx_cell - nw / 2, 114), num, font=F_STAT_N, fill=RED)
+        d.text((cx_cell - nw / 2, 119), num, font=F_STAT_N, fill=RED)
         cw_cap = d.textlength(cap, font=F_STAT_C)
-        d.text((cx_cell - cw_cap / 2, 140), cap, font=F_STAT_C, fill=MUTED)
+        d.text((cx_cell - cw_cap / 2, 145), cap, font=F_STAT_C, fill=MUTED)
         if i:
-            d.line([12 + cell * i, 112, 12 + cell * i, 152], fill=LINE, width=1)
-    d.line([12, 154, 1012, 154], fill=LINE, width=1)
+            d.line([12 + cell * i, 117, 12 + cell * i, 157], fill=LINE, width=1)
+    d.line([12, 159, 1012, 159], fill=LINE, width=1)
 
     # region chips
     x = 12
     for name, n in REGIONS:
         t = f"{name} {n}"
         w = d.textlength(t, font=F_CHIP) + 12
-        d.rounded_rectangle([x, 160, x + w, 182], radius=8,
+        d.rounded_rectangle([x, 165, x + w, 187], radius=8,
                             outline=(120, 110, 95), width=1)
-        d.text((x + 6, 165), t, font=F_CHIP, fill=INK)
+        d.text((x + 6, 170), t, font=F_CHIP, fill=INK)
         x += w + 6
 
     # UTC strip: navy bar, white text
-    d.rectangle([12, 188, 1012, 208], fill=NAVY)
+    d.rectangle([12, 193, 1012, 213], fill=NAVY)
     uw = d.textlength(UTC_STRIP, font=F_UTC)
-    d.text(((1024 - uw) / 2, 192), UTC_STRIP, font=F_UTC, fill=(255, 255, 255))
+    d.text(((1024 - uw) / 2, 197), UTC_STRIP, font=F_UTC, fill=(255, 255, 255))
 
-    # heroes: 3 cards, 324 x 270 at y 214
+    # heroes: 3 cards, 324 x 270 at y 219
     for i, (num, mark, head, body, why, src, tag, scene, kicker, place,
             _lon, _lat) in enumerate(HEROES):
         cx = 12 + i * 338
-        cy, cw, ch = 214, 324, 270
+        cy, cw, ch = 219, 324, 270
         d.rectangle([cx, cy, cx + cw, cy + ch], fill=CARD, outline=LINE, width=1)
         draw_scene(d, (cx + 1, cy + 1, cx + cw - 1, cy + 84), scene)
         draw_badge(d, cx + 18, cy + 18, num)
@@ -680,7 +681,7 @@ def main():
     for i, (num, mark, head, body, src, tag, scene, place, _lon, _lat) in enumerate(MEDIUMS):
         r, c = divmod(i, 5)
         cx = 12 + c * 200
-        cy = 492 + r * 140
+        cy = 497 + r * 140
         cw, ch = 192, 132
         d.rectangle([cx, cy, cx + cw, cy + ch], fill=CARD, outline=LINE, width=1)
         draw_scene(d, (cx + 1, cy + 1, cx + cw - 1, cy + 56), scene)
@@ -699,40 +700,40 @@ def main():
         d.text((cx + 6, cy + ch - 12), src, font=F_SRC, fill=MUTED)
 
     # bottom: ALSO list (left) + map (right)
-    d.text((12, 772), "ALSO ON SUNDAY 29 NOVEMBER", font=F_DATE, fill=INK)
-    d.line([12, 798, 636, 798], fill=RED, width=2)
+    d.text((12, 777), "ALSO ON SUNDAY 29 NOVEMBER", font=F_DATE, fill=INK)
+    d.line([12, 803, 636, 803], fill=RED, width=2)
     for i, t in enumerate(ALSO):
         col, row = divmod(i, 11)
         ax = 12 + col * 316
-        ay = 804 + row * 15
+        ay = 809 + row * 15
         d.text((ax, ay), f"{14 + i}. {t}", font=F_ALSO, fill=INK)
 
-    d.text((648, 772), "WHERE IT HAPPENED", font=F_DATE, fill=INK)
-    draw_map(d, (648, 796, 1012, 926))
+    d.text((648, 777), "WHERE IT HAPPENED", font=F_DATE, fill=INK)
+    draw_map(d, (648, 801, 1012, 931))
     key1 = "1 MADRID · 2 TAIPEI · 3 KHASAB · 4 KYIV"
     key2 = "5 RIYADH · 6 BERN · 7 VIENNA · 8 JERUSALEM · 9 LAKENHEATH"
     key3 = "10 GAZA · 11 MOE BYE · 12 BOLOGNA · 13 LUSAIL"
-    d.text((648, 930), key1, font=F_KEY, fill=MUTED)
-    d.text((648, 944), key2, font=F_KEY, fill=MUTED)
-    d.text((648, 958), key3, font=F_KEY, fill=MUTED)
+    d.text((648, 935), key1, font=F_KEY, fill=MUTED)
+    d.text((648, 949), key2, font=F_KEY, fill=MUTED)
+    d.text((648, 963), key3, font=F_KEY, fill=MUTED)
 
     # footer: DATE CHECK in a red box + how sure
-    d.rectangle([12, 972, 1012, 1016], fill=CARD, outline=RED, width=2)
+    d.rectangle([12, 978, 1012, 1018], fill=CARD, outline=RED, width=2)
     lx = 20
-    d.text((lx, 976), "DATE CHECK — ", font=F_FOOT_B, fill=RED)
+    d.text((lx, 981), "DATE CHECK — ", font=F_FOOT_B, fill=RED)
     lx += d.textlength("DATE CHECK — ", font=F_FOOT_B)
-    d.text((lx, 976), DATE_CHECK_1, font=F_FOOT, fill=INK)
-    d.text((20, 988), DATE_CHECK_2, font=F_FOOT, fill=INK)
+    d.text((lx, 981), DATE_CHECK_1, font=F_FOOT, fill=INK)
+    d.text((20, 992), DATE_CHECK_2, font=F_FOOT, fill=INK)
     lx = 20
-    d.text((lx, 1000), "HOW SURE", font=F_FOOT_S, fill=INK)
+    d.text((lx, 1003), "HOW SURE", font=F_FOOT_S, fill=INK)
     lx += d.textlength("HOW SURE  ", font=F_FOOT_S)
     for mark, c in [("OFFICIAL", NAVY), ("CONFIRMED", GREEN),
                     ("REPORTED", AMBER), ("CLAIM", RED)]:
-        d.rectangle([lx, 1002, lx + 8, 1010], fill=c)
+        d.rectangle([lx, 1005, lx + 8, 1013], fill=c)
         lx += 11
-        d.text((lx, 1000), mark, font=F_FOOT_S, fill=INK)
+        d.text((lx, 1003), mark, font=F_FOOT_S, fill=INK)
         lx += d.textlength(mark + "   ", font=F_FOOT_S)
-    d.text((lx, 1000), "CONFIRMED = official count · OFFICIAL = attributed · "
+    d.text((lx, 1003), "CONFIRMED = official count · OFFICIAL = attributed · "
            "REPORTED = the day's wires · CLAIM = one side's word",
            font=F_FOOT_S, fill=MUTED)
 
