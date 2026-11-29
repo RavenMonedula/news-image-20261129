@@ -33,6 +33,7 @@ def font(name, size):
 F_TOP = font("DejaVuSans-Bold.ttf", 11)
 F_DATE_BIG = font("DejaVuSerif-Bold.ttf", 54)
 F_DATE = font("DejaVuSerif-Bold.ttf", 26)
+F_SECT = font("DejaVuSerif-Bold.ttf", 18)
 F_LEDE = font("DejaVuSerif-Bold.ttf", 17)
 F_STAT_N = font("DejaVuSerif-Bold.ttf", 22)
 F_STAT_C = font("DejaVuSans.ttf", 10)
@@ -700,7 +701,7 @@ def main():
         d.text((cx + 6, cy + ch - 12), src, font=F_SRC, fill=MUTED)
 
     # bottom: ALSO list (left) + map (right)
-    d.text((12, 777), "ALSO ON SUNDAY 29 NOVEMBER", font=F_DATE, fill=INK)
+    d.text((12, 777), "ALSO ON SUNDAY 29 NOVEMBER", font=F_SECT, fill=INK)
     d.line([12, 803, 636, 803], fill=RED, width=2)
     for i, t in enumerate(ALSO):
         col, row = divmod(i, 11)
@@ -711,7 +712,7 @@ def main():
         d.text((ax + d.textlength(num_s, font=F_ALSO), ay), t,
                font=F_ALSO, fill=INK)
 
-    d.text((648, 777), "WHERE IT HAPPENED", font=F_DATE, fill=INK)
+    d.text((648, 777), "WHERE IT HAPPENED", font=F_SECT, fill=INK)
     draw_map(d, (648, 801, 1012, 931))
     key1 = "1 MADRID · 2 TAIPEI · 3 KHASAB · 4 KYIV"
     key2 = "5 RIYADH · 6 BERN · 7 VIENNA · 8 JERUSALEM · 9 LAKENHEATH"
